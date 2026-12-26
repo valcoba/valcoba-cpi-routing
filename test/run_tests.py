@@ -17,6 +17,13 @@ def Message failWith(Message message) {
     message.setProperty("CamelExceptionCaught", new RuntimeException("outer", new IllegalStateException(message.getProperties().get("testError") as String)))
     return routeFailed(message)
 }
+
+def Message failProxy(Message message) {
+    routeProxy(message)
+    message.setBody("changed by the target flow")
+    message.setProperty("CamelExceptionCaught", new IllegalStateException(message.getProperties().get("testError") as String))
+    return routeFailed(message)
+}
 ''', encoding="utf8")
 
 
@@ -90,6 +97,18 @@ error("before the limit: try again", run("failWith", dict(missing, **{"route.par
 r = run("failWith", dict(missing, **{"route.parkAfter": "60"}), headers=ago(61))
 check("after the limit: original message is parked", r["ok"] and r["body"].strip() == IDOC.strip() and r["props"]["routeError"].startswith("No integration flow"), r)
 error("header is not allowed in the flow", run("failWith", dict(missing, **{"route.parkAfter": "60"})), "allowed headers")
+
+def after_retries(n):
+    return run("failProxy", {"route.parkAfterRetries": "10", "testError": "No consumers available on endpoint: direct:/proxy/OrderCreate_Out"}, "<order/>", dict(xi, SapMessageIdEx="abc-1", **({"SAP_DataStoreRetries": str(n)} if n is not None else {})))
+
+
+error("proxy: first attempt", after_retries(None), "No integration flow is deployed at /proxy/OrderCreate_Out (retry 0 of 10")
+error("proxy: before the limit", after_retries(9), "retry 9 of 10")
+r = after_retries(10)
+check("proxy: original message is parked with its target", r["ok"] and r["body"].strip() == "<order/>" and r["headers"].get("RouteAddress") == "/proxy/OrderCreate_Out" and r["props"].get("routeId") == "abc-1", r)
+r = run("routeParked", headers={"RouteAddress": "/proxy/OrderCreate_Out"}, body="<order/>")
+check("parked message goes back to its target", r["props"].get("routeAddress") == "/proxy/OrderCreate_Out", r)
+error("parked message without target", run("routeParked", body="<order/>"), "RouteAddress is missing")
 
 shutil.rmtree(work, ignore_errors=True)
 print(f"\n{failed} failed" if failed else "\nAll tests passed")

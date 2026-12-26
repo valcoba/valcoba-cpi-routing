@@ -8,7 +8,8 @@ One entry for all IDocs and one for all ABAP proxies. Your SAP system needs a si
 
 - **SAP does not have to wait:** IDocs are stored first and delivered afterwards.
 - **Nothing gets lost silently:** `No integration flow is deployed at /idoc/MATMAS05` instead of a green message.
-- **Tries again, but not forever:** After a period you choose, an IDoc is parked and the message fails for good, so your alerting notices it.
+- **Tries again, but not forever:** After a limit you choose, an IDoc or asynchronous proxy is parked and the message fails for good, so your alerting notices it.
+- **Nothing has to be sent from SAP again:** Fix the cause, deploy the resend flow, and all parked messages go to their target.
 - **Easy to find:** IDoc number, message type, sender and receiver are searchable in the monitoring.
 
 ## How it works
@@ -46,6 +47,15 @@ Separate several types with commas. Every IDoc has exactly one address. The rout
 
 You need something else in the address, such as the sender? The parameter `pattern` accepts every field of the control record, for example `/idoc/{SNDPRN}/{IDOCTYP}`. A slash in a name becomes an underscore: `/ABC/ORDERS` is called at `/idoc/_ABC_ORDERS`.
 
+## No SAP system at hand?
+
+Then the Integration Suite plays SAP. The two flows in the folder [simulator](simulator) send an IDoc, a synchronous and an asynchronous proxy through the real adapters to your routers. The answering target flows are included.
+
+1. Store the client ID and client secret of a service key (plan **integration-flow**) as **User Credentials**, for example with the name `VALCOBA_SIMULATOR`.
+2. Upload both flows, set the parameters `host` (your runtime, without `https://`) and `credential`, and deploy first **Valcoba SAP Simulator**, then **Valcoba SAP Simulator Async**. Each one sends once per deployment.
+
+**Only for test tenants.** The simulator occupies the address `/idoc/ORDERS05`. Your own flow with the same address cannot run next to it.
+
 ## If something goes wrong
 
 | Case | What happens |
@@ -53,10 +63,19 @@ You need something else in the address, such as the sender? The parameter `patte
 | Not an IDoc, or a field is missing | Refused at the entry. SAP gets the error. |
 | No target flow | Clear error, tried again. Deploy the flow and the IDoc is delivered. |
 | The target flow fails | Clear error with the cause, tried again |
-| Still not delivered after `parkAfter` minutes | Original IDoc in the data store `VALCOBA_IDOC_PARKED`, message status **Failed**, with the reason as an attachment |
+| IDoc still not delivered after `parkAfter` minutes (24 hours) | Original IDoc in the data store `VALCOBA_IDOC_PARKED`, message status **Failed**, with the reason as an attachment |
+| Asynchronous proxy still not delivered after `parkAfterRetries` retries (10, about 5 hours) | Original message in the data store `VALCOBA_PROXY_PARKED`, message status **Failed**, with the reason as an attachment |
 | Synchronous proxy | SAP gets the error immediately, no retry |
 
-A parked IDoc is not delivered automatically any more. Fix the cause and send it again from SAP. Parked IDocs are deleted after 30 days.
+### Deliver parked messages
+
+SAP regards a parked message as delivered, so it will not send it again by itself. This is the way back:
+
+1. Fix the cause.
+2. In **Valcoba Parked Messages Resend**, set the parameter `store` to `VALCOBA_IDOC_PARKED` or `VALCOBA_PROXY_PARKED`, and deploy the flow.
+3. When the data store is empty, undeploy the flow. Otherwise it would send new parked messages at once, even if nobody has looked at them.
+
+**Parked messages are deleted after 30 days.** Make sure that someone gets the alert.
 
 **Important:** If your target flow has an exception subprocess with a normal end, the router thinks that everything is fine. Use an error end event there.
 
@@ -65,7 +84,7 @@ A parked IDoc is not delivered automatically any more. Fix the cause and send it
 ## Good to know
 
 - **The order is not guaranteed.** If an IDoc has to wait, later ones overtake it. For interfaces where the order matters, this router is the wrong choice.
-- **The same IDoc can arrive twice,** for example if SAP sends it again after a timeout. While it is still waiting, it is stored only once. After that, your target flow has to notice it. The number is in the header `SAP_ApplicationID`.
+- **The same IDoc can arrive twice,** for example if SAP sends it again after a timeout. While it is still waiting, it is stored only once. After that, your target flow has to notice it. The number is in the header `SAP_ApplicationID`. For asynchronous proxies, the XI adapter filters out repeated message IDs.
 - **One package, one target:** If SAP sends several IDocs in one message, they must belong to the same target.
 - Error mails without SAP Cloud ALM: see the [Valcoba Integration Kit](https://github.com/valcoba/valcoba-integration-kit).
 - The script is tested automatically with our [CPI Groovy Tester](https://github.com/valcoba/v-cpi-groovy-tester). All three routers have run on SAP Cloud Integration. The sender was a simulator that sends IDocs and proxies through the real IDoc and XI adapters, **not a real SAP system**. Have you tried it with yours? Tell us in an issue how it went.

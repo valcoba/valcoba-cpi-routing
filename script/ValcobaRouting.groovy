@@ -1,5 +1,5 @@
 /*
- * Valcoba CPI Routing  -  ValcobaRouting.groovy  -  Version 1.1.0  (Scripts 2.x, Groovy 4)
+ * Valcoba CPI Routing  -  ValcobaRouting.groovy  -  Version 1.2.0  (Scripts 2.x, Groovy 4)
  * Valcoba AG, Stefan Zimara  -  https://valcoba.com
  * https://github.com/valcoba/valcoba-cpi-routing  -  Apache License 2.0
  *
@@ -10,6 +10,7 @@
  *   routeIdoc     entry for IDocs: reads the control record and sets the address
  *   routeStored   the same after the data store, and keeps the original message
  *   routeProxy    reads the headers of the XI adapter and sets the address
+ *   routeParked   sends a parked message to its target again
  *   routeFailed   for the exception subprocess: clear error, or park the message
  *
  * Settings (properties):
@@ -18,7 +19,8 @@
  *                    Proxy: SapInterfaceName, SapInterfaceNamespace, SapSenderService, ...
  *   route.splitByMessageType  IDoc types for which the message type is added to the address,
  *                    e.g. ORDERS05, INVOIC02 or * for all: /idoc/ORDERS05/ORDRSP
- *   route.parkAfter  minutes after which a message is parked, empty or 0 = never
+ *   route.parkAfter  IDoc: minutes after which a message is parked, empty or 0 = never
+ *   route.parkAfterRetries  Proxy: number of retries after which a message is parked, empty or 0 = never
  *
  * Results (properties): routeAddress, routeId, and after routeFailed routeError
  */
@@ -71,7 +73,18 @@ def Message routeProxy(Message message) {
     String pattern = text(message.getProperties().get("route.pattern")) ?: "/proxy/{SapInterfaceName}"
     String received = h.keySet().findAll { it.toLowerCase().startsWith("sap") }.sort().join(", ") ?: "none"
     message.setProperty("routeAddress", address(pattern, { h.get(it) }, "XI header (received: " + received + ")"))
+    if (wholeNumber(message.getProperties().get("route.parkAfterRetries"), "route.parkAfterRetries") > 0) {
+        message.setProperty("routeMessage", message.getBody(byte[]))
+        message.setProperty("routeId", text(h.get("SapMessageIdEx")) ?: UUID.randomUUID().toString())
+    }
     monitor(message, null, text(h.get("SapInterfaceName")), text(h.get("SapSenderService")), null)
+    return message
+}
+
+def Message routeParked(Message message) {
+    String target = text(message.getHeaders().get("RouteAddress"))
+    if (!target) { throw new IllegalStateException("No target: the header RouteAddress is missing in the parked message") }
+    message.setProperty("routeAddress", target)
     return message
 }
 
@@ -91,14 +104,18 @@ def Message routeFailed(Message message) {
     message.setProperty("routeError", reason)
 
     int parkAfter = wholeNumber(p.get("route.parkAfter"), "route.parkAfter")
-    if (parkAfter == 0 || !p.get("routeMessage")) { throw new IllegalStateException(reason) }
+    int parkAfterRetries = wholeNumber(p.get("route.parkAfterRetries"), "route.parkAfterRetries")
+    if ((parkAfter == 0 && parkAfterRetries == 0) || !target || !p.get("routeMessage")) { throw new IllegalStateException(reason) }
 
-    String receivedAt = text(message.getHeaders().get("RouteReceivedAt"))
-    if (!receivedAt) { throw new IllegalStateException(reason + " (route.parkAfter has no effect: add RouteReceivedAt to the allowed headers of the integration flow)") }
-    long waiting = Duration.between(Instant.parse(receivedAt), Instant.now()).toMinutes()
-    if (waiting < parkAfter) {
-        throw new IllegalStateException(reason + " (waiting for " + waiting + " of " + parkAfter + " minutes, then the message is parked)")
+    if (parkAfterRetries > 0) {
+        int retries = wholeNumber(message.getHeaders().get("SAP_DataStoreRetries"), "SAP_DataStoreRetries")
+        if (retries < parkAfterRetries) {
+            throw new IllegalStateException(reason + " (retry " + retries + " of " + parkAfterRetries + ", then the message is parked)")
+        }
+    } else {
+        checkWaitingTime(message, reason, parkAfter)
     }
+    message.setHeader("RouteAddress", target)
     message.setBody(p.get("routeMessage"))
     def log = messageLogFactory?.getMessageLog(message)
     if (log != null) {
@@ -106,6 +123,15 @@ def Message routeFailed(Message message) {
         log.addAttachmentAsString("Why this message is parked", reason, "text/plain")
     }
     return message
+}
+
+void checkWaitingTime(Message message, String reason, int parkAfter) {
+    String receivedAt = text(message.getHeaders().get("RouteReceivedAt"))
+    if (!receivedAt) { throw new IllegalStateException(reason + " (route.parkAfter has no effect: add RouteReceivedAt to the allowed headers of the integration flow)") }
+    long waiting = Duration.between(Instant.parse(receivedAt), Instant.now()).toMinutes()
+    if (waiting < parkAfter) {
+        throw new IllegalStateException(reason + " (waiting for " + waiting + " of " + parkAfter + " minutes, then the message is parked)")
+    }
 }
 
 /** Reads only the control records, without loading the whole IDoc into memory. */
