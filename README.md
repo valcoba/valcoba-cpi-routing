@@ -30,15 +30,21 @@ Your own flow starts with a **ProcessDirect** sender and this address. That is a
 
 ## IDoc type or message type?
 
-By default, the IDoc type decides. Sometimes that is not enough: orders, order changes and order confirmations can all use `ORDERS05`. In that case, change the parameter `pattern`:
+You decide, for each IDoc type. By default, the IDoc type sets the address. That is not always enough: orders, order changes and order confirmations can all use `ORDERS05`. Enter such types in the parameter `splitByMessageType`, and the message type is added:
 
-| `pattern` | Address |
-| --- | --- |
-| `/idoc/{IDOCTYP}` (default) | `/idoc/ORDERS05` |
-| `/idoc/{MESTYP}` | `/idoc/ORDERS` |
-| `/idoc/{SNDPRN}/{MESTYP}` | `/idoc/PRDCLNT100/ORDERS` |
+| `splitByMessageType` | IDoc | Address |
+| --- | --- | --- |
+| empty (default) | ORDERS05 with ORDRSP | `/idoc/ORDERS05` |
+| `ORDERS05` | ORDERS05 with ORDERS | `/idoc/ORDERS05/ORDERS` |
+| `ORDERS05` | ORDERS05 with ORDRSP | `/idoc/ORDERS05/ORDRSP` |
+| `ORDERS05` | MATMAS05 with MATMAS | `/idoc/MATMAS05` |
+| `*` | all | always with the message type |
 
-Decide before you build the first target flow, because every address depends on it. A slash in a name becomes an underscore: `/ABC/ORDERS` is called at `/idoc/_ABC_ORDERS`.
+Separate several types with commas. Every IDoc has exactly one address. The router does not try a second one, because an order confirmation in the flow for orders would be worse than an error.
+
+**Decide before you build the target flow.** If you add a type later, its addresses change, and the flows for this type have to move at the same time.
+
+You need something else in the address, such as the sender? The parameter `pattern` accepts every field of the control record, for example `/idoc/{SNDPRN}/{IDOCTYP}`. A slash in a name becomes an underscore: `/ABC/ORDERS` is called at `/idoc/_ABC_ORDERS`.
 
 ## If something goes wrong
 

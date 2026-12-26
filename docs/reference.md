@@ -7,6 +7,7 @@
 | `endpoint` | all | `/valcoba/idoc`, `/valcoba/proxy/sync`, `/valcoba/proxy/async` | Address for the SAP system |
 | `userRole` | all | `ESBMessaging.send` | Role the sender needs |
 | `pattern` | all | `/idoc/{IDOCTYP}` or `/proxy/{SapInterfaceName}` | Address of the target flows |
+| `splitByMessageType` | IDoc | empty | IDoc types for which the message type is added to the address, separated by commas. `*` = all |
 | `parkAfter` | IDoc | `1440` | Minutes after which an IDoc is parked, `0` = never |
 | `retry.interval` | IDoc | `1` | Minutes until the first retry, doubled each time |
 | `retry.maxInterval` | IDoc | `60` | Maximum minutes between two retries |
@@ -24,7 +25,7 @@ An asynchronous proxy is stored and repeated by the XI adapter itself. It is not
 | `routeProxy` | Entry for proxies |
 | `routeFailed` | In the exception subprocess: clear error, or the original message for parking |
 
-Settings: `route.pattern` and `route.parkAfter`.
+Settings: `route.pattern`, `route.splitByMessageType` and `route.parkAfter`. If the pattern already contains `{MESTYP}`, the message type is not added again.
 
 Results: the properties `routeAddress`, `routeId` and `routeError`, and the headers `SAP_ApplicationID`, `SAP_MessageType`, `SAP_Sender` and `SAP_Receiver`.
 

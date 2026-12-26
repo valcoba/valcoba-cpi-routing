@@ -30,15 +30,21 @@ Euer eigener Flow beginnt mit einem **ProcessDirect**-Sender und dieser Adresse.
 
 ## IDoc-Typ oder Nachrichtentyp?
 
-Normalerweise entscheidet der IDoc-Typ. Manchmal reicht das nicht: Bestellungen, Bestelländerungen und Bestellbestätigungen können alle `ORDERS05` verwenden. Ändert in diesem Fall den Parameter `pattern`:
+Das entscheidet ihr, pro IDoc-Typ. Normalerweise bestimmt der IDoc-Typ die Adresse. Das reicht nicht immer: Bestellungen, Bestelländerungen und Bestellbestätigungen können alle `ORDERS05` verwenden. Tragt solche Typen im Parameter `splitByMessageType` ein, dann kommt der Nachrichtentyp dazu:
 
-| `pattern` | Adresse |
-| --- | --- |
-| `/idoc/{IDOCTYP}` (Standard) | `/idoc/ORDERS05` |
-| `/idoc/{MESTYP}` | `/idoc/ORDERS` |
-| `/idoc/{SNDPRN}/{MESTYP}` | `/idoc/PRDCLNT100/ORDERS` |
+| `splitByMessageType` | IDoc | Adresse |
+| --- | --- | --- |
+| leer (Standard) | ORDERS05 mit ORDRSP | `/idoc/ORDERS05` |
+| `ORDERS05` | ORDERS05 mit ORDERS | `/idoc/ORDERS05/ORDERS` |
+| `ORDERS05` | ORDERS05 mit ORDRSP | `/idoc/ORDERS05/ORDRSP` |
+| `ORDERS05` | MATMAS05 mit MATMAS | `/idoc/MATMAS05` |
+| `*` | alle | immer mit Nachrichtentyp |
 
-Entscheidet euch, bevor ihr den ersten Ziel-Flow baut, denn jede Adresse hängt davon ab. Ein Schrägstrich im Namen wird zum Unterstrich: `/ABC/ORDERS` erreicht ihr unter `/idoc/_ABC_ORDERS`.
+Mehrere Typen trennt ihr mit Komma. Jedes IDoc hat genau eine Adresse. Der Router probiert keine zweite, denn eine Bestellbestätigung im Flow für Bestellungen wäre schlimmer als ein Fehler.
+
+**Entscheidet euch, bevor ihr den Ziel-Flow baut.** Tragt ihr einen Typ erst später ein, ändern sich seine Adressen, und die Flows für diesen Typ müssen gleichzeitig umziehen.
+
+Ihr braucht etwas anderes in der Adresse, zum Beispiel den Sender? Der Parameter `pattern` nimmt jedes Feld aus dem Kontrollsatz, etwa `/idoc/{SNDPRN}/{IDOCTYP}`. Ein Schrägstrich im Namen wird zum Unterstrich: `/ABC/ORDERS` erreicht ihr unter `/idoc/_ABC_ORDERS`.
 
 ## Wenn etwas schiefgeht
 

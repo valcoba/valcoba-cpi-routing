@@ -1,5 +1,5 @@
 /*
- * Valcoba CPI Routing  -  ValcobaRouting.groovy  -  Version 1.0.0  (Scripts 2.x, Groovy 4)
+ * Valcoba CPI Routing  -  ValcobaRouting.groovy  -  Version 1.1.0  (Scripts 2.x, Groovy 4)
  * Valcoba AG, Stefan Zimara  -  https://valcoba.com
  * https://github.com/valcoba/valcoba-cpi-routing  -  Apache License 2.0
  *
@@ -16,6 +16,8 @@
  *   route.pattern    address of the target flows, default /idoc/{IDOCTYP} or /proxy/{SapInterfaceName}
  *                    IDoc: every field of the control record, e.g. /idoc/{MESTYP}
  *                    Proxy: SapInterfaceName, SapInterfaceNamespace, SapSenderService, ...
+ *   route.splitByMessageType  IDoc types for which the message type is added to the address,
+ *                    e.g. ORDERS05, INVOIC02 or * for all: /idoc/ORDERS05/ORDRSP
  *   route.parkAfter  minutes after which a message is parked, empty or 0 = never
  *
  * Results (properties): routeAddress, routeId, and after routeFailed routeError
@@ -45,7 +47,11 @@ void resolveIdoc(Message message) {
     if (records.isEmpty()) { throw new IllegalArgumentException("This is not an IDoc: the control record EDI_DC40 is missing") }
 
     String pattern = text(message.getProperties().get("route.pattern")) ?: "/idoc/{IDOCTYP}"
-    List addresses = records.collect { r -> address(pattern, { r[it] }, "control record") }.unique()
+    List split = text(message.getProperties().get("route.splitByMessageType")).split(",").collect { it.trim().toUpperCase() }.findAll { it }
+    List addresses = records.collect { r ->
+        boolean both = !pattern.contains("{MESTYP}") && (split.contains("*") || split.contains(text(r.IDOCTYP).toUpperCase()))
+        address(both ? pattern + "/{MESTYP}" : pattern, { r[it] }, "control record")
+    }.unique()
     if (addresses.size() > 1) {
         throw new IllegalArgumentException("The message contains IDocs for different targets: " + addresses.take(5).join(", "))
     }
