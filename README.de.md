@@ -68,7 +68,7 @@ Ein geparktes IDoc wird nicht mehr automatisch zugestellt. Behebt die Ursache un
 - **Dasselbe IDoc kann zweimal ankommen,** zum Beispiel wenn SAP es nach einem Timeout noch einmal schickt. Solange es wartet, liegt es nur einmal im Speicher. Danach muss es euer Ziel-Flow merken. Die Nummer steht im Header `SAP_ApplicationID`.
 - **Ein Paket, ein Ziel:** Schickt SAP mehrere IDocs in einer Nachricht, müssen sie zum selben Ziel gehören.
 - Fehlermails ohne SAP Cloud ALM: siehe [Valcoba Integration Kit](https://github.com/valcoba/valcoba-integration-kit).
-- Das Script wird automatisch mit unserem [CPI Groovy Tester](https://github.com/valcoba/v-cpi-groovy-tester) getestet. Speichern, Zustellen, Wiederholen und Parken liefen auf der SAP Cloud Integration mit Beispiel-IDocs. **Der Test mit einem echten SAP-System als Sender steht noch aus, für IDocs und für Proxys.**
+- Das Script wird automatisch mit unserem [CPI Groovy Tester](https://github.com/valcoba/v-cpi-groovy-tester) getestet. Alle drei Router liefen auf der SAP Cloud Integration. Als Sender diente ein Simulator, der IDocs und Proxys über die echten IDoc- und XI-Adapter schickt, **kein echtes SAP-System**. Habt ihr es mit eurem ausprobiert? Schreibt uns in einem Issue, wie es lief.
 
 ## Support
 

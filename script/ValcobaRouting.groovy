@@ -69,7 +69,8 @@ void resolveIdoc(Message message) {
 def Message routeProxy(Message message) {
     def h = message.getHeaders()
     String pattern = text(message.getProperties().get("route.pattern")) ?: "/proxy/{SapInterfaceName}"
-    message.setProperty("routeAddress", address(pattern, { h.get(it) }, "XI header"))
+    String received = h.keySet().findAll { it.toLowerCase().startsWith("sap") }.sort().join(", ") ?: "none"
+    message.setProperty("routeAddress", address(pattern, { h.get(it) }, "XI header (received: " + received + ")"))
     monitor(message, null, text(h.get("SapInterfaceName")), text(h.get("SapSenderService")), null)
     return message
 }

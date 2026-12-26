@@ -79,7 +79,7 @@ r = run("routeProxy", headers=xi, body="<a/>")
 check("address from the proxy interface", r["props"].get("routeAddress") == "/proxy/OrderCreate_Out" and r["headers"].get("SAP_Sender") == "DEVCLNT100", r)
 r = run("routeProxy", {"route.pattern": "/proxy/{SapInterfaceNamespace}/{SapInterfaceName}"}, headers=xi, body="<a/>")
 check("address with namespace", r["props"].get("routeAddress") == "/proxy/urn_example.com_sales/OrderCreate_Out", r)
-error("proxy without interface name", run("routeProxy", body="<a/>"), "SapInterfaceName is missing in the XI header")
+error("proxy without interface name", run("routeProxy", body="<a/>"), "SapInterfaceName is missing in the XI header (received: none)")
 
 ago = lambda m: {"RouteReceivedAt": (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=m)).strftime("%Y-%m-%dT%H:%M:%SZ")}
 missing = {"testError": "No consumers available on endpoint: direct:/idoc/ORDERS05"}

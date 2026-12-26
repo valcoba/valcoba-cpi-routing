@@ -29,7 +29,10 @@ Settings: `route.pattern`, `route.splitByMessageType` and `route.parkAfter`. If 
 
 Results: the properties `routeAddress`, `routeId` and `routeError`, and the headers `SAP_ApplicationID`, `SAP_MessageType`, `SAP_Sender` and `SAP_Receiver`.
 
-If you build your own flow around the script, allow the header `RouteReceivedAt` in the runtime configuration. Without it, the script does not know how long an IDoc has been waiting.
+If you build your own flow around the script, enter the headers in **Runtime Configuration > Allowed Header(s)**, separated by `|`. Wildcards such as `Sap*` do not work.
+
+- IDoc: `RouteReceivedAt`. Without it, the script does not know how long an IDoc has been waiting.
+- Proxy: `SapInterfaceName`, and every other XI header you use in the pattern. If one is missing, the error lists the headers that were received.
 
 ## Limits
 

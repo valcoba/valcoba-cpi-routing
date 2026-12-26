@@ -68,7 +68,7 @@ A parked IDoc is not delivered automatically any more. Fix the cause and send it
 - **The same IDoc can arrive twice,** for example if SAP sends it again after a timeout. While it is still waiting, it is stored only once. After that, your target flow has to notice it. The number is in the header `SAP_ApplicationID`.
 - **One package, one target:** If SAP sends several IDocs in one message, they must belong to the same target.
 - Error mails without SAP Cloud ALM: see the [Valcoba Integration Kit](https://github.com/valcoba/valcoba-integration-kit).
-- The script is tested automatically with our [CPI Groovy Tester](https://github.com/valcoba/v-cpi-groovy-tester). Storing, delivering, retrying and parking have run on SAP Cloud Integration with sample IDocs. **The test with a real SAP system as sender is still open, for IDocs and for proxies.**
+- The script is tested automatically with our [CPI Groovy Tester](https://github.com/valcoba/v-cpi-groovy-tester). All three routers have run on SAP Cloud Integration. The sender was a simulator that sends IDocs and proxies through the real IDoc and XI adapters, **not a real SAP system**. Have you tried it with yours? Tell us in an issue how it went.
 
 ## Support
 
